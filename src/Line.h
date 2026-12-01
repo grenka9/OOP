@@ -1,48 +1,60 @@
 #pragma once
+#include "Figure.h"
+
+#include <deque>
 #include <random>
-#include <chrono>
 
-class ConsoleSystem;
-
-// Представляет вертикальную линию из случайно генерируемых символов.
-// Управляет движением линии, ее длиной, скоростью и цветовым режимом.
-class Line {
+// Представляет движущуюся снизу вверх вертикальную линию.
+class Line : public Figure {
 private:
-    // Горизонтальная координата расположения линии в консоли.
+    // Видимый символ линии с собственной координатой и цветом.
+    struct LineCell {
+        int y;
+        char value;
+        int color;
+    };
+
+    // Горизонтальная координата, длина и скорость линии.
     int x;
-    // Количество символов в линии.
     int length;
-    // Скорость движения линии в символах за секунду.
     int speed;
-    // Цвет всей линии, используемый при отключенном режиме случайного цвета каждого символа.
     int lineColor;
-    // Показывает, включен ли режим случайного изменения цветов.
     bool epilepsyMode;
-    // Ссылка на генератор случайных чисел приложения.
     std::mt19937& generator;
 
-    // Текущая вертикальная координата верхнего символа линии.
-    int currentY;
-    // Время, когда необходимо выполнить следующий шаг движения.
-    std::chrono::steady_clock::time_point nextStepTime;
-    // Интервал времени между шагами движения.
-    std::chrono::milliseconds stepInterval;
-    // Показывает, было ли установлено начальное положение линии.
-    bool initialized = false;
+    // Параметры взрыва: вероятность в тысячных долях и диапазон радиусов.
+    int explosionProbability;
+    int minExplosionRadius;
+    int maxExplosionRadius;
 
-    // Генерирует случайный цвет консоли.
+    // Размер экрана и координата следующего нового символа.
+    int height;
+    int currentY;
+    AnimationClock::time_point nextStepTime;
+    AnimationClock::duration stepInterval;
+    // Символы хранятся от головы линии к хвосту.
+    std::deque<LineCell> cells;
+
+    // Генерирует цвет и символ линии.
     int randomColor();
-    // Генерирует случайный символ из заранее заданного набора.
     char randomSymbol();
+    // Удаляет символы, вышедшие за пределы текущей длины.
+    void trimTail();
+    // Проверяет вероятность и создает новую фигуру взрыва.
+    void tryExplode(AnimationClock::time_point stepTime, FigureList& newFigures);
+    // Выполняет один шаг движения линии.
+    void step(AnimationClock::time_point stepTime, FigureList& newFigures);
 
 public:
-    // Инициализирует параметры линии и задает ее цвет.
-    Line(int positionX, int lineLength, int lineSpeed,
-         bool epilepsy, std::mt19937& rng);
+    // Инициализирует линию, параметры взрывов и время первого шага.
+    Line(int positionX, int lineLength, int lineSpeed, bool epilepsy,
+         std::mt19937& rng, int probability, int minRadius, int maxRadius,
+         int screenHeight, AnimationClock::time_point startTime);
 
-    // Обновляет положение линии, если наступило время следующего шага.
-    // Возвращает false, если линия полностью покинула экран.
-    bool update(ConsoleSystem& console,
-            std::chrono::steady_clock::time_point currentTime);
+    // Обновляет линию без блокирующего ожидания.
+    bool update(AnimationClock::time_point currentTime,
+                FigureList& newFigures) override;
 
+    // Отрисовывает текущие видимые символы линии.
+    void draw(ScreenBuffer& buffer) const override;
 };
