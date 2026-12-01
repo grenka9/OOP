@@ -1,5 +1,6 @@
 #pragma once
 #include <random>
+#include <chrono>
 
 class ConsoleSystem;
 
@@ -20,6 +21,15 @@ private:
     // Ссылка на генератор случайных чисел приложения.
     std::mt19937& generator;
 
+    // Текущая вертикальная координата верхнего символа линии.
+    int currentY;
+    // Время, когда необходимо выполнить следующий шаг движения.
+    std::chrono::steady_clock::time_point nextStepTime;
+    // Интервал времени между шагами движения.
+    std::chrono::milliseconds stepInterval;
+    // Показывает, было ли установлено начальное положение линии.
+    bool initialized = false;
+
     // Генерирует случайный цвет консоли.
     int randomColor();
     // Генерирует случайный символ из заранее заданного набора.
@@ -30,8 +40,9 @@ public:
     Line(int positionX, int lineLength, int lineSpeed,
          bool epilepsy, std::mt19937& rng);
 
-    // Выполняет анимацию движения линии снизу вверх.
-    // В начале линии генерируются новые символы, а в конце стираются старые.
-    // Возвращает false, если пользователь нажал клавишу Esc.
-    bool crawl(ConsoleSystem& console);
+    // Обновляет положение линии, если наступило время следующего шага.
+    // Возвращает false, если линия полностью покинула экран.
+    bool update(ConsoleSystem& console,
+            std::chrono::steady_clock::time_point currentTime);
+
 };

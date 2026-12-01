@@ -1,6 +1,8 @@
 #include "ApplicationManager.h"
 #include "Line.h"
 
+#include <vector> 
+#include <memory>
 #include <algorithm>
 #include <cctype>
 #include <conio.h>
@@ -12,10 +14,13 @@
 #include <random>
 
 namespace {
-    // Задает минимальную и максимальную допустимую скорость линии (символов в секунду).
+    //Задаёт минимальную и максимальную допустимую частоту появлений линий в секунду
+    constexpr int MIN_FREQUENCY = 1;
+    constexpr int MAX_FREQUENCY = 30;
+    // Задает минимальную и максимальную допустимую скорость линии (символов в секунду)
     constexpr int MIN_SPEED = 1;
     constexpr int MAX_SPEED = 30;
-    // Задает минимальную и максимальную допустимую длину линии (в символах).
+    // Задает минимальную и максимальную допустимую длину линии (в символах)
     constexpr int MIN_LENGTH = 1;
     constexpr int MAX_LENGTH = 30;
 }
@@ -78,6 +83,11 @@ bool ApplicationManager::readEpilepsyMode() {
 void ApplicationManager::interactiveInput() {
     std::cout << "=== Матрица ===\n";
 
+    frequency = readNumber(
+        "Частота появления линий (1-30 линий/сек): ", 
+        MIN_FREQUENCY, MAX_FREQUENCY
+    );
+
     speed = readNumber(
         "Скорость (1-30 символов/сек): ",
         MIN_SPEED, MAX_SPEED
@@ -105,25 +115,30 @@ bool ApplicationManager::parseArguments(int argc, char* argv[]) {
         }
     }
 
-    if (argc != 4) {
+    if (argc != 5) {
         std::cerr << "Ошибка: неверное число аргументов.\n";
         printHelp();
         return false;
     }
+    if (!parseNumber(argv[1], frequency) ||
+    frequency < MIN_FREQUENCY || frequency > MAX_FREQUENCY) {
+    std::cerr << "Ошибка: частота должна быть от 1 до 30.\n";
+    return false;
+    }
 
-    if (!parseNumber(argv[1], speed) ||
+    if (!parseNumber(argv[2], speed) ||
         speed < MIN_SPEED || speed > MAX_SPEED) {
         std::cerr << "Ошибка: скорость должна быть от 1 до 30.\n";
         return false;
     }
 
-    if (!parseNumber(argv[2], length) ||
+    if (!parseNumber(argv[3], length) ||
         length < MIN_LENGTH || length > MAX_LENGTH) {
         std::cerr << "Ошибка: длина должна быть от 1 до 30.\n";
         return false;
     }
 
-    std::string mode = argv[3];
+    std::string mode = argv[4];
     if (mode.size() != 1) {
         std::cerr << "Ошибка: режим должен быть Y или N.\n";
         return false;
@@ -146,14 +161,16 @@ void ApplicationManager::printHelp() {
     std::cout
         << "Использование:\n"
         << "  matrix.exe\n"
-        << "  matrix.exe <скорость> <длина> <Y/N>\n"
+        << "  matrix.exe <частота> <скорость> <длина> <Y/N>\n"
         << "  matrix.exe --help\n"
         << "  matrix.exe /?\n\n"
+        <<"Частота: от 1 до 30 линий в секунду.\n"
         << "Скорость: от 1 до 30 символов в секунду.\n"
         << "Длина: от 1 до 30 символов.\n"
         << "Y — включить режим эпилепсии, N — выключить.\n"
         << "Во время анимации нажмите Esc для выхода.\n";
 }
+
 
 int ApplicationManager::run(int argc, char* argv[]) {
     if (!parseArguments(argc, argv)) {
@@ -162,38 +179,125 @@ int ApplicationManager::run(int argc, char* argv[]) {
              std::string(argv[1]) == "/?")) {
             return 0;
         }
+
         return 1;
     }
 
     console.clearScreen();
     console.hideCursor();
 
+    // Контейнер для хранения всех активных линий.
+    std::vector<std::unique_ptr<Line>> lines;
+
+    // Распределение для выбора случайной горизонтальной позиции.
     std::uniform_int_distribution<int> xDistribution(
         0, std::max(0, console.getWidth() - 1)
     );
 
-    while (true) {
-        int x = xDistribution(generator);
+    // Распределение для выбора времени появления линии.
+    std::uniform_int_distribution<int> timeDistribution(0, 1000);
 
-        Line line(x, length, speed, epilepsyMode, generator);
+    // Список случайных моментов появления линий в пределах секунды.
+    std::vector<std::chrono::milliseconds> spawnTimes;
 
-        if (!line.crawl(console)) {
-            break;
+    // Индекс следующего момента появления линии.
+    int nextSpawnIndex = 0;
+
+    // Начало текущего секундного интервала.
+    auto windowStart = std::chrono::steady_clock::now();
+
+    // Создает новое расписание появления линий.
+    auto generateSchedule = [&]() {
+        spawnTimes.clear();
+
+        for (int i = 0; i < frequency; ++i) {
+            spawnTimes.emplace_back(timeDistribution(generator));
         }
 
+        // Сортируем моменты появления по возрастанию.
+        std::sort(spawnTimes.begin(), spawnTimes.end());
+
+        nextSpawnIndex = 0;
+    };
+
+    // Создаем первое расписание.
+    generateSchedule();
+
+    // Главный цикл приложения.
+    while (true) {
+        // Проверяем нажатие клавиши Esc.
         if (_kbhit()) {
             int key = _getch();
-            if (key == 27) break;
+
+            if (key == 27) {
+                break;
+            }
         }
 
+        auto currentTime = std::chrono::steady_clock::now();
+
+        // Проверяем, пора ли создавать новые линии.
+        while (true) {
+            if (nextSpawnIndex < frequency) {
+                auto spawnTime =
+                    windowStart + spawnTimes[nextSpawnIndex];
+
+                // Если время появления еще не наступило, выходим из цикла.
+                if (currentTime < spawnTime) {
+                    break;
+                }
+
+                // Выбираем случайную позицию по горизонтали.
+                int x = xDistribution(generator);
+
+                // Создаем новую линию.
+                lines.push_back(
+                    std::make_unique<Line>(
+                        x, length, speed, epilepsyMode, generator
+                    )
+                );
+
+                ++nextSpawnIndex;
+            }
+            else {
+                // Проверяем, закончился ли текущий секундный интервал.
+                auto nextWindow = windowStart +
+                    std::chrono::seconds(1);
+
+                if (currentTime < nextWindow) {
+                    break;
+                }
+
+                // Переходим к следующему секундному интервалу.
+                windowStart = nextWindow;
+
+                // Создаем новое расписание.
+                generateSchedule();
+            }
+        }
+
+        // Обновляем все активные линии.
+        for (auto it = lines.begin(); it != lines.end();) {
+            if (!(*it)->update(console, currentTime)) {
+                // Удаляем линию, которая завершила движение.
+                it = lines.erase(it);
+            }
+            else {
+                ++it;
+            }
+        }
+
+        // Небольшая пауза, чтобы не загружать процессор.
         std::this_thread::sleep_for(
-            std::chrono::milliseconds(100)
+            std::chrono::milliseconds(1)
         );
     }
 
+    // Восстанавливаем исходное состояние консоли.
     console.setColor(7);
     console.showCursor();
     console.clearScreen();
+
     std::cout << "Программа завершена.\n";
 
     return 0;

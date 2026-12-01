@@ -37,56 +37,72 @@ Line::Line(int positionX, int lineLength, int lineSpeed,
       speed(lineSpeed),
       lineColor(10),
       epilepsyMode(epilepsy),
-      generator(rng) {
+      generator(rng),
+      currentY(0),
+      nextStepTime(std::chrono::steady_clock::now()),
+      stepInterval(1000/lineSpeed),
+      initialized(false) {
     if (epilepsyMode && !COLOR_PER_SYMBOL) {
         lineColor = randomColor();
     }
 }
 
-bool Line::crawl(ConsoleSystem& console) {
+bool Line::update(
+ConsoleSystem& console,
+std::chrono::steady_clock::time_point currentTime
+) {
+// При первом обновлении устанавливаем начальное положение линии.
+if (!initialized) {
+currentY = console.getHeight() - 1;
+nextStepTime = currentTime;
+initialized = true;
+}
+
+// Выполняем шаги, которые должны были произойти к текущему моменту.
+while (currentTime >= nextStepTime) {
     const int height = console.getHeight();
-    const int delay = 1000 / speed;
 
-    for (int y = height - 1;
-         y >= -(length - 1);
-         --y) {
+    // Рисуем новый символ, если он находится внутри экрана.
+    if (currentY >= 0 && currentY < height) {
+        int color = 10;
 
-        if (_kbhit()) {
-            int key = _getch();
-            if (key == 27) {
-                return false;
-            }
+        if (epilepsyMode) {
+            color = COLOR_PER_SYMBOL
+                ? randomColor()
+                : lineColor;
         }
 
-        if (y >= 0 && y < height) {
-            int color = 10;
-
-            if (epilepsyMode) {
-                color = COLOR_PER_SYMBOL
-                    ? randomColor()
-                    : lineColor;
-            }
-
-            Symbol symbol(randomSymbol(), color);
-            symbol.draw(console, x, y);
-        }
-
-        int tailY = y + length;
-        if (tailY >= 0 && tailY < height) {
-            Symbol blank(' ', 7);
-            blank.erase(console, x, tailY);
-        }
-
-        std::this_thread::sleep_for(
-            std::chrono::milliseconds(delay)
-        );
+        Symbol symbol(randomSymbol(), color);
+        symbol.draw(console, x, currentY);
     }
 
-    
-    for (int clearY = 0; clearY < length; ++clearY) {
+    // Стираем символ, который вышел за пределы заданной длины линии.
+    int tailY = currentY + length;
+
+    if (tailY >= 0 && tailY < height) {
         Symbol blank(' ', 7);
-        blank.erase(console, x, clearY);
+        blank.erase(console, x, tailY);
     }
 
-    return true;
+    // Перемещаем линию на одну позицию вверх.
+    --currentY;
+
+    // Назначаем время следующего шага.
+    nextStepTime += stepInterval;
+
+    // Проверяем, полностью ли линия покинула экран.
+    if (currentY < -(length - 1)) {
+        // Удаляем оставшиеся символы линии в верхней части экрана.
+        for (int clearY = 0; clearY < length; ++clearY) {
+            Symbol blank(' ', 7);
+            blank.erase(console, x, clearY);
+        }
+
+        return false;
+    }
+}
+
+// Линия еще находится в процессе движения.
+return true;
+
 }
