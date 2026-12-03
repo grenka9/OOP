@@ -13,7 +13,7 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
-#include <vector>
+#include "ArrayList.h"
 
 namespace {
     // Допустимые диапазоны пользовательских параметров.
@@ -140,7 +140,8 @@ void ApplicationManager::printHelp() {
         << "Y — случайные цвета линий, N — зеленые линии.\n"
         << "Вероятность взрыва: 1-1000 (в тысячных долях на каждом шаге).\n"
         << "Радиусы: 1-10, максимальный не меньше минимального.\n"
-        << "Взрывы всегда имеют случайные цвета. Esc — выход.\n";
+        << "Взрывы всегда имеют случайные цвета.\n"
+        << "Esc — выход.\n";
 }
 
 int ApplicationManager::run(int argc, char* argv[]) {
@@ -163,7 +164,7 @@ int ApplicationManager::run(int argc, char* argv[]) {
 
     std::uniform_int_distribution<int> xDistribution(0, width - 1);
     std::uniform_int_distribution<int> timeDistribution(0, 1000);
-    std::vector<std::chrono::milliseconds> spawnTimes;
+    ArrayList<std::chrono::milliseconds> spawnTimes;
     int nextSpawnIndex = 0;
     auto windowStart = AnimationClock::now();
 
@@ -171,7 +172,7 @@ int ApplicationManager::run(int argc, char* argv[]) {
     auto generateSchedule = [&]() {
         spawnTimes.clear();
         for (int i = 0; i < frequency; ++i) {
-            spawnTimes.emplace_back(timeDistribution(generator));
+            spawnTimes.pushBack(std::chrono::milliseconds(timeDistribution(generator)));
         }
         std::sort(spawnTimes.begin(), spawnTimes.end());
         nextSpawnIndex = 0;
@@ -195,7 +196,7 @@ int ApplicationManager::run(int argc, char* argv[]) {
                 if (nextSpawnIndex < frequency) {
                     const auto spawnTime = windowStart + spawnTimes[nextSpawnIndex];
                     if (currentTime < spawnTime) break;
-                    figures.push_back(std::make_unique<Line>(
+                    figures.pushBack(std::make_unique<Line>(
                         xDistribution(generator), length, speed, epilepsyMode,
                         generator, explosionProbability, minExplosionRadius,
                         maxExplosionRadius, height, spawnTime
@@ -221,7 +222,7 @@ int ApplicationManager::run(int argc, char* argv[]) {
 
             // Добавляем созданные взрывы после завершения обхода.
             for (auto& figure : newFigures) {
-                figures.push_back(std::move(figure));
+                figures.pushBack(std::move(figure));
             }
             newFigures.clear();
 

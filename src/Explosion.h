@@ -2,7 +2,7 @@
 #include "Figure.h"
 
 #include <random>
-#include <vector>
+#include "ArrayList.h"
 
 // Представляет радиально расширяющийся взрыв случайных символов.
 class Explosion : public Figure {
@@ -24,7 +24,7 @@ private:
     std::mt19937& generator;
     // Время очередного расширения кольца.
     AnimationClock::time_point nextStepTime;
-    std::vector<Particle> particles;
+    ArrayList<Particle> particles;
 
     // Генерирует ромбовидное кольцо случайных символов и цветов.
     void generateParticles();

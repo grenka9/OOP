@@ -30,7 +30,7 @@ void Explosion::generateParticles() {
             if (std::abs(dx) + std::abs(dy) != radius) {
                 continue;
             }
-            particles.push_back({centerX + dx, centerY + dy,
+            particles.pushBack({centerX + dx, centerY + dy,
                                  symbols[symbolDistribution(generator)],
                                  colorDistribution(generator)});
         }

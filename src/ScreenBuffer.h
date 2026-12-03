@@ -1,5 +1,5 @@
 #pragma once
-#include <vector>
+#include "ArrayList.h"
 
 class ConsoleSystem;
 
@@ -15,8 +15,8 @@ private:
 
     int width;
     int height;
-    std::vector<Cell> current;
-    std::vector<Cell> previous;
+    ArrayList<Cell> current;
+    ArrayList<Cell> previous;
 
 public:
     // Создает буферы с заданными размерами консоли.

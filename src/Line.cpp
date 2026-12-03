@@ -39,7 +39,7 @@ Line::Line(int positionX, int lineLength, int lineSpeed, bool epilepsy,
 void Line::trimTail() {
     // При движении за верхнюю границу хвост продолжает исчезать по одному символу.
     while (!cells.empty() && cells.back().y >= currentY + length) {
-        cells.pop_back();
+        cells.popBack();
     }
 }
 
@@ -58,7 +58,7 @@ void Line::tryExplode(AnimationClock::time_point stepTime, FigureList& newFigure
     const int radius = radiusDistribution(generator);
 
     // Центром является первый видимый символ линии в момент взрыва.
-    newFigures.push_back(std::make_unique<Explosion>(
+    newFigures.pushBack(std::make_unique<Explosion>(
         x, cells.front().y, radius, generator, stepTime
     ));
 
@@ -77,7 +77,7 @@ void Line::step(AnimationClock::time_point stepTime, FigureList& newFigures) {
         if (epilepsyMode) {
             color = COLOR_PER_SYMBOL ? randomColor() : lineColor;
         }
-        cells.push_front({currentY, randomSymbol(), color});
+        cells.pushFront({currentY, randomSymbol(), color});
     }
     trimTail();
     tryExplode(stepTime, newFigures);

@@ -9,7 +9,7 @@ ScreenBuffer::ScreenBuffer(int screenWidth, int screenHeight)
     : width(std::max(1, screenWidth)),
       height(std::max(1, screenHeight)),
       current(static_cast<std::size_t>(width) * height),
-      previous(current) {}
+      previous(static_cast<std::size_t>(width) * height) {}
 
 void ScreenBuffer::clear() {
     std::fill(current.begin(), current.end(), Cell{});

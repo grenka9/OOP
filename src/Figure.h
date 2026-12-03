@@ -1,7 +1,7 @@
 #pragma once
 #include <chrono>
 #include <memory>
-#include <vector>
+#include "LinkedList.h"
 
 class ScreenBuffer;
 class Figure;
@@ -9,7 +9,7 @@ class Figure;
 // Общий тип времени для всех анимируемых фигур.
 using AnimationClock = std::chrono::steady_clock;
 // Контейнер фигур с автоматическим управлением памятью.
-using FigureList = std::vector<std::unique_ptr<Figure>>;
+using FigureList = LinkedList<std::unique_ptr<Figure>>;
 
 // Абстрактная фигура: задает общий интерфейс анимации и отрисовки.
 class Figure {

@@ -1,7 +1,7 @@
 #pragma once
 #include "Figure.h"
 
-#include <deque>
+#include "LinkedList.h"
 #include <random>
 
 // Представляет движущуюся снизу вверх вертикальную линию.
@@ -33,7 +33,7 @@ private:
     AnimationClock::time_point nextStepTime;
     AnimationClock::duration stepInterval;
     // Символы хранятся от головы линии к хвосту.
-    std::deque<LineCell> cells;
+    LinkedList<LineCell> cells;
 
     // Генерирует цвет и символ линии.
     int randomColor();
